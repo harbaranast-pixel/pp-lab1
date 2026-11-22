@@ -2,37 +2,34 @@ package org.example.domain;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class ClientTest {
-
     @Test
-    void constructor_WithBlankName_ShouldThrowException() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> new Client("", "12374"));
+    void settersAndGetters_StoreClientDetailsAndRelationships() {
+        // Given
+        Client client = new Client();
+        Car car = new Car();
+        RepairOrder order = new RepairOrder();
+        List<Car> cars = new ArrayList<>(List.of(car));
+        List<RepairOrder> orders = new ArrayList<>(List.of(order));
 
-        assertEquals("Client's name cannot be blank.", exception.getMessage());
-    }
+        // When
+        client.setId(12L);
+        client.setName("Alex");
+        client.setPhone("555-0100");
+        client.setCars(cars);
+        client.setRepairOrders(orders);
 
-    @Test
-    void constructor_WithBlankPhone_ShouldThrowException() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> new Client("Alex", ""));
-
-        assertEquals("Client's phone cannot be blank.", exception.getMessage());
-    }
-
-    @Test
-    void gettersAndSetters_ShouldExposeAndUpdateClientDetails() {
-        Client client = new Client("Alex", "12345");
-
+        // Then
+        assertEquals(12L, client.getId());
         assertEquals("Alex", client.getName());
-        assertEquals("12345", client.getPhone());
-
-        client.setName("Jordan");
-        client.setPhone("67890");
-
-        assertEquals("Jordan", client.getName());
-        assertEquals("67890", client.getPhone());
+        assertEquals("555-0100", client.getPhone());
+        assertSame(cars, client.getCars());
+        assertSame(orders, client.getRepairOrders());
     }
 }

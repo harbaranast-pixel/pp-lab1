@@ -1,0 +1,1 @@
+ALTER TABLE clients ADD CONSTRAINT uq_clients_phone UNIQUE (phone);

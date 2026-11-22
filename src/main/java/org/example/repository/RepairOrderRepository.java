@@ -1,9 +1,9 @@
 package org.example.repository;
+
 import org.example.domain.RepairOrder;
+import org.example.domain.StatusOrder;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.Optional;
-
-public interface RepairOrderRepository {
-    void save(RepairOrder order);
-    Optional<RepairOrder> findById(String id);
+public interface RepairOrderRepository extends JpaRepository<RepairOrder, String> {
+    boolean existsByMechanic_IdAndStatusAndIdNot(Long mechanicId, StatusOrder status, String orderId);
 }

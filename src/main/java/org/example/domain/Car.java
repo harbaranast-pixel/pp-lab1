@@ -1,68 +1,43 @@
 package org.example.domain;
 
-import org.example.Constants;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "cars")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Car {
-
-    private String brand;
-    private String model;
-    private int year;
+    @Id
+    @Column(name = "vin_code", length = 50)
     private String vinCode;
+
+    @Column(nullable = false, length = 100)
+    private String brand;
+
+    @Column(nullable = false, length = 100)
+    private String model;
+
+    @Column(name = "manufacturing_year", nullable = false)
+    private int year;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
     private Client owner;
 
-    public Car(String vinCode, String brand, String model, int year, Client owner) {
-        if (vinCode == null || vinCode.isBlank()) {
-            throw new IllegalArgumentException("VIN code cannot be empty.");
-        }
-        this.vinCode = vinCode;
-        setBrand(brand);
-        setModel(model);
-        setYear(year);
-        setOwner(owner);
-    }
-
-    public int getYear() {
-        return year;
-    }
-
-    public Client getOwner() {
-        return owner;
-    }
-
-    public String getBrand() {
-        return brand;
-    }
-
-    public String getModel() {
-        return model;
-    }
-
-    // Виправлено: getVin_code -> getVinCode
-    public String getVinCode() {
-        return vinCode;
-    }
-
-    public void setBrand(String brand) {
-        if (brand == null || brand.isBlank())
-            throw new IllegalArgumentException("Brand cannot be blank.");
-        this.brand = brand;
-    }
-
-    public void setModel(String model) {
-        if (model == null || model.isBlank())
-            throw new IllegalArgumentException("Model cannot be blank.");
-        this.model = model;
-    }
-
-    public void setYear(int year) {
-        if (year < Constants.MIN_MANUFACTURING_YEAR)
-            throw new IllegalArgumentException("Year is invalid.");
-        this.year = year;
-    }
-
-    public void setOwner(Client owner) {
-        if (owner == null)
-            throw new IllegalArgumentException("Car must have an owner.");
-        this.owner = owner;
-    }
+    @OneToMany(mappedBy = "car")
+    private List<RepairOrder> repairOrders = new ArrayList<>();
 }

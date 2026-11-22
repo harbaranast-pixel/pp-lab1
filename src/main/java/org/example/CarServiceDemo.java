@@ -1,117 +1,165 @@
 package org.example;
 
-import org.example.domain.*;
-import org.example.pricing.PriceCalculator;
-import org.example.pricing.StandardPricingCalculator;
-import org.example.repository.InMemoryRepairOrderRepository;
-import org.example.repository.RepairOrderRepository;
-import org.example.service.CarService;
-
 import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
+import org.example.domain.Car;
+import org.example.domain.Client;
+import org.example.domain.Mechanic;
+import org.example.domain.RepairOrder;
+import org.example.domain.Task;
+import org.example.repository.CarRepository;
+import org.example.repository.ClientRepository;
+import org.example.repository.MechanicRepository;
+import org.example.service.CarService;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.core.env.Environment;
+import org.springframework.transaction.support.TransactionTemplate;
 
-public class CarServiceDemo {
+@SpringBootApplication
+public class CarServiceDemo implements CommandLineRunner {
+    private CarService carService;
+    private ClientRepository clientRepository;
+    private CarRepository carRepository;
+    private MechanicRepository mechanicRepository;
+    private Environment environment;
+    private TransactionTemplate transactionTemplate;
+
+    public CarServiceDemo(
+            CarService carService,
+            ClientRepository clientRepository,
+            CarRepository carRepository,
+            MechanicRepository mechanicRepository,
+            Environment environment,
+            TransactionTemplate transactionTemplate
+    ) {
+        this.carService = carService;
+        this.clientRepository = clientRepository;
+        this.carRepository = carRepository;
+        this.mechanicRepository = mechanicRepository;
+        this.environment = environment;
+        this.transactionTemplate = transactionTemplate;
+    }
+
     public static void main(String[] args) {
+        SpringApplication.run(CarServiceDemo.class, args);
+    }
 
-        RepairOrderRepository repo = new InMemoryRepairOrderRepository();
-        PriceCalculator policy = new StandardPricingCalculator();
-        CarService carService = new CarService(repo, policy);
+    @Override
+    public void run(String... args) {
+        if (Arrays.asList(environment.getActiveProfiles()).contains("test")) {
+            return;
+        }
 
-        System.out.println("POSITIVE SCENARIO: ");
+        System.out.println("=== Scenario 1: Load existing orders with tasks from PostgreSQL ===");
+        transactionTemplate.executeWithoutResult(status -> {
+            List<RepairOrder> existingOrders = carService.getAllOrders();
+            System.out.println("Orders loaded from PostgreSQL: " + existingOrders.size());
+            existingOrders.forEach(order -> System.out.println(
+                    "Order " + order.getId()
+                            + " - " + order.getStatus()
+                            + ", tasks: " + order.getTasks().size()
+            ));
+        });
 
-        Client client = new Client("Alex Morgan", "555-0100");
-        carService.registerClient(client);
+        Client client = clientRepository.findByPhone("555-0100").orElseGet(() -> {
+            Client newClient = new Client();
+            newClient.setName("Alex Morgan");
+            newClient.setPhone("555-0100");
+            return carService.registerClient(newClient);
+        });
 
-        Car car = new Car("DEMO-CAR-001", "Toyota", "Corolla", 2022, client);
-        carService.registerCar(car);
+        Car car = carRepository.findById("DEMO-CAR-001").orElseGet(() -> {
+            Car newCar = new Car();
+            newCar.setVinCode("DEMO-CAR-001");
+            newCar.setBrand("Toyota");
+            newCar.setModel("Corolla");
+            newCar.setYear(2022);
+            newCar.setOwner(client);
+            return carService.registerCar(newCar);
+        });
 
-        Mechanic mechanic = new Mechanic("Jordan Lee", "Motor");
-        carService.registerMechanic(mechanic);
+        Mechanic mechanic = mechanicRepository.findByNameAndSpecialization("Jordan Lee", "Motor")
+                .orElseGet(() -> {
+                    Mechanic newMechanic = new Mechanic();
+                    newMechanic.setName("Jordan Lee");
+                    newMechanic.setSpecialization("Motor");
+                    return carService.registerMechanic(newMechanic);
+                });
 
-        RepairOrder completedOrder = carService.createOrder(car, client);
+        System.out.println("\n=== Scenario 2: Full repair order lifecycle ===");
+        transactionTemplate.executeWithoutResult(status -> {
+            RepairOrder order = carService.createOrder(car, client);
+            RepairOrder orderWithTasks = carService.addTasksToOrder(order.getId(), List.of(
+                    createTask("Oil change", "35.50", "10.00"),
+                    createTask("Brake service", "120.00", "45.75")
+            ));
+            carService.assignMechanic(order.getId(), mechanic);
+            carService.diagnoseOrder(order.getId());
+            carService.approveOrder(order.getId());
+            carService.startOrder(order.getId());
 
-        Task oilChange = new Task("Oil change", new BigDecimal("35.50"), new BigDecimal("10.00"));
-        Task brakeService = new Task("Brake service", new BigDecimal("120.00"), new BigDecimal("45.75"));
+            orderWithTasks.getTasks().stream()
+                    .map(Task::getId)
+                    .forEach(taskId -> carService.completeTask(order.getId(), taskId));
 
-        completedOrder.addTask(oilChange);
-        completedOrder.addTask(brakeService);
+            RepairOrder completedOrder = carService.completeOrder(order.getId());
+            System.out.println("Completed order " + completedOrder.getId()
+                    + ", commercial price: " + completedOrder.getCommercialPrice()
+                    + ", completed at: " + completedOrder.getCompletedAt());
+        });
 
-        completedOrder.diagnose();
-        completedOrder.approve();
-        completedOrder.setMechanic(mechanic);
-        completedOrder.startWork();
+        System.out.println("\n=== Scenario 3: Busy mechanic business rule check ===");
+        demonstrateBusyMechanicConstraint(car, client);
 
-        oilChange.completeTask();
-        brakeService.completeTask();
+        System.out.println("\n=== Scenario 4: Transaction rollback on invalid task batch ===");
+        demonstrateBatchRollback(car, client);
+    }
 
-        completedOrder.complete();
+    private void demonstrateBusyMechanicConstraint(Car car, Client client) {
+        Mechanic tempMechanic = new Mechanic();
+        tempMechanic.setName("Taylor Brooks " + System.nanoTime());
+        tempMechanic.setSpecialization("Diagnostics");
+        Mechanic savedMechanic = carService.registerMechanic(tempMechanic);
 
-        System.out.println("Total cost: " + completedOrder.calculateTotalCost());
+        RepairOrder firstOrder = carService.createOrder(car, client);
+        carService.addTasksToOrder(firstOrder.getId(), List.of(
+                createTask("Engine diagnostics", "0.00", "30.00")
+        ));
+        carService.assignMechanic(firstOrder.getId(), savedMechanic);
+        carService.diagnoseOrder(firstOrder.getId());
+        carService.approveOrder(firstOrder.getId());
+        carService.startOrder(firstOrder.getId());
 
-        carService.updateOrder(completedOrder);
-        carService.processCommercialCalculator(completedOrder.getId());
-
-        System.out.println("\nNEGATIVE 1: COORDINATOR BLOCKS UNREGISTERED CAR ");
+        RepairOrder secondOrder = carService.createOrder(car, client);
         try {
-            Client unregisteredClient = new Client("Ghost", "000");
-            Car unregisteredCar = new Car("GHOST-VIN", "BMW", "X5", 2020, unregisteredClient);
-            carService.createOrder(unregisteredCar, unregisteredClient);
+            carService.assignMechanic(secondOrder.getId(), savedMechanic);
+        } catch (RuntimeException exception) {
+            System.out.println("Business rule enforced: " + exception.getMessage());
+        }
+    }
+
+    private void demonstrateBatchRollback(Car car, Client client) {
+        RepairOrder order = carService.createOrder(car, client);
+        Task validTask = createTask("Valid task", "20.00", "10.00");
+        Task invalidTask = createTask("Invalid task", "-1.00", "10.00");
+
+        try {
+            carService.addTasksToOrder(order.getId(), List.of(validTask, invalidTask));
         } catch (IllegalArgumentException exception) {
-            System.out.println(exception.getMessage());
+            long persistedTasks = carService.getTaskCount(order.getId());
+            System.out.println("Batch rejected: " + exception.getMessage());
+            System.out.println("Tasks persisted after rollback: " + persistedTasks);
         }
+    }
 
-        System.out.println("\nNEGATIVE 2: APPROVE EMPTY ORDER ");
-        try {
-            RepairOrder emptyOrder = carService.createOrder(car, client);
-            emptyOrder.diagnose();
-            emptyOrder.approve();
-        } catch (IllegalStateException exception) {
-            System.out.println(exception.getMessage());
-        }
-
-        System.out.println("\nNEGATIVE 3: START WITHOUT A MECHANIC ");
-        try {
-            RepairOrder orderWithoutMechanic = carService.createOrder(car, client);
-            orderWithoutMechanic.addTask(new Task("Inspection", new BigDecimal("20.00"), new BigDecimal("0.00")));
-            orderWithoutMechanic.diagnose();
-            orderWithoutMechanic.approve();
-            orderWithoutMechanic.startWork();
-        } catch (IllegalStateException exception) {
-            System.out.println(exception.getMessage());
-        }
-
-        System.out.println("\nNEGATIVE 4: ASSIGN MECHANIC TO TWO ACTIVE ORDERS ");
-        try {
-            RepairOrder firstActiveOrder = carService.createOrder(car, client);
-            firstActiveOrder.addTask(new Task("Engine repair", new BigDecimal("200.00"), new BigDecimal("80.00")));
-            firstActiveOrder.diagnose();
-            firstActiveOrder.approve();
-            firstActiveOrder.setMechanic(mechanic);
-            firstActiveOrder.startWork();
-
-            RepairOrder secondOrder = carService.createOrder(car, client);
-            secondOrder.addTask(new Task("Tire change", new BigDecimal("40.00"), new BigDecimal("0.00")));
-            secondOrder.diagnose();
-            secondOrder.approve();
-            secondOrder.setMechanic(mechanic);
-            secondOrder.startWork();
-        } catch (IllegalStateException exception) {
-            System.out.println(exception.getMessage());
-        }
-
-        System.out.println("\nNEGATIVE 5: INVALID STATUS TRANSITION ");
-        try {
-            RepairOrder freshOrder = carService.createOrder(car, client);
-            freshOrder.complete();
-        } catch (IllegalStateException exception) {
-            System.out.println(exception.getMessage());
-        }
-
-        System.out.println("\nNEGATIVE 6: MODIFY COMPLETED ORDER ");
-        try {
-            Task extraTask = new Task("Extra polishing", new BigDecimal("0.00"), new BigDecimal("50.00"));
-            completedOrder.addTask(extraTask);
-        } catch (IllegalStateException exception) {
-            System.out.println(exception.getMessage());
-        }
+    private Task createTask(String description, String detailPrice, String workPrice) {
+        Task task = new Task();
+        task.setDescription(description);
+        task.setDetailPrice(new BigDecimal(detailPrice));
+        task.setWorkPrice(new BigDecimal(workPrice));
+        return task;
     }
 }

@@ -1,9 +1,11 @@
 package org.example.pricing;
 
 import org.example.Constants;
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 
+@Component
 public class StandardPricingCalculator implements PriceCalculator {
 
     @Override
