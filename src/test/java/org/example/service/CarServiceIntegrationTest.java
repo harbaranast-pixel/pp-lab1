@@ -6,7 +6,6 @@ import org.example.domain.Mechanic;
 import org.example.domain.RepairOrder;
 import org.example.domain.StatusOrder;
 import org.example.domain.Task;
-import org.example.repository.RepairOrderRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,47 +16,40 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
 @ActiveProfiles("test")
 class CarServiceIntegrationTest {
     @Autowired
-    private CarService carService;
-
-    @Autowired
-    private RepairOrderRepository orderRepository;
+    private AutoRepairService autoRepairService;
 
     @Autowired
     private TransactionTemplate transactionTemplate;
 
     @Test
-    void completeOrder_PersistsStatusCommercialPriceAndCompletionTime() {
+    void completeOrder_shouldPersistStatusPriceAndCompletionTime() {
         // Given
         Client client = createClient();
         Car car = createCar(client);
         Mechanic mechanic = createMechanic();
-        RepairOrder order = carService.createOrder(car, client);
-        carService.addTasksToOrder(order.getId(),
-                List.of(task("Repair", "100.00", "50.00")));
-
+        RepairOrder order = autoRepairService.createOrder(car.getVinCode(), client.getId());
+        autoRepairService.addTasksToOrder(order.getId(),
+                List.of(new Task("Repair", new BigDecimal("100.00"), new BigDecimal("50.00"), 30)));
         Long taskId = transactionTemplate.execute(status ->
-                orderRepository.findById(order.getId())
-                        .orElseThrow()
-                        .getTasks()
-                        .getFirst()
-                        .getId()
-        );
-
-        carService.assignMechanic(order.getId(), mechanic);
-        carService.diagnoseOrder(order.getId());
-        carService.approveOrder(order.getId());
-        carService.startOrder(order.getId());
-        carService.completeTask(order.getId(), taskId);
+                autoRepairService.getOrder(order.getId()).getTasks().get(0).getId());
 
         // When
-        carService.completeOrder(order.getId());
-        RepairOrder reloadedOrder = orderRepository.findById(order.getId()).orElseThrow();
+        autoRepairService.assignMechanic(order.getId(), mechanic.getId());
+        autoRepairService.diagnoseOrder(order.getId());
+        autoRepairService.approveOrder(order.getId());
+        autoRepairService.startOrder(order.getId());
+        autoRepairService.completeTask(order.getId(), taskId);
+        autoRepairService.completeOrder(order.getId());
+        RepairOrder reloadedOrder = transactionTemplate.execute(
+                status -> autoRepairService.getOrder(order.getId()));
 
         // Then
         assertEquals(StatusOrder.COMPLETED, reloadedOrder.getStatus());
@@ -67,20 +59,18 @@ class CarServiceIntegrationTest {
     }
 
     @Test
-    void addTasksToOrder_WithInvalidBatchRollsBackAllTasks() {
+    void addTasksToOrder_shouldRollbackDuplicateTaskBatch() {
         // Given
         Client client = createClient();
         Car car = createCar(client);
-        RepairOrder order = carService.createOrder(car, client);
-        List<Task> batch = List.of(
-                task("Valid task", "20.00", "10.00"),
-                task("Invalid task", "-1.00", "10.00")
-        );
+        RepairOrder order = autoRepairService.createOrder(car.getVinCode(), client.getId());
+        Task task = new Task("Valid task", new BigDecimal("20.00"), new BigDecimal("10.00"), 15);
+        List<Task> duplicateBatch = List.of(task, task);
 
         // When
         assertThrows(IllegalArgumentException.class,
-                () -> carService.addTasksToOrder(order.getId(), batch));
-        long tasksPersisted = carService.getTaskCount(order.getId());
+                () -> autoRepairService.addTasksToOrder(order.getId(), duplicateBatch));
+        long tasksPersisted = autoRepairService.getTaskCount(order.getId());
 
         // Then
         assertEquals(0, tasksPersisted);
@@ -88,35 +78,16 @@ class CarServiceIntegrationTest {
 
     private Client createClient() {
         String unique = UUID.randomUUID().toString();
-        Client client = new Client();
-        client.setName("Integration client " + unique);
-        client.setPhone(unique);
-        return carService.registerClient(client);
+        return autoRepairService.registerClient(new Client("Integration client " + unique, unique));
     }
 
     private Car createCar(Client client) {
-        Car car = new Car();
-        car.setVinCode(UUID.randomUUID().toString());
-        car.setBrand("Toyota");
-        car.setModel("Camry");
-        car.setYear(2020);
-        car.setOwner(client);
-        return carService.registerCar(car);
+        return autoRepairService.registerCar(new Car(
+                UUID.randomUUID().toString(), "Toyota", "Camry", 2020, client));
     }
 
     private Mechanic createMechanic() {
         String unique = UUID.randomUUID().toString();
-        Mechanic mechanic = new Mechanic();
-        mechanic.setName("Integration mechanic " + unique);
-        mechanic.setSpecialization("General");
-        return carService.registerMechanic(mechanic);
-    }
-
-    private Task task(String description, String detailPrice, String workPrice) {
-        Task task = new Task();
-        task.setDescription(description);
-        task.setDetailPrice(new BigDecimal(detailPrice));
-        task.setWorkPrice(new BigDecimal(workPrice));
-        return task;
+        return autoRepairService.registerMechanic(new Mechanic("Integration mechanic " + unique, "General"));
     }
 }

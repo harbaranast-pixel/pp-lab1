@@ -1,6 +1,6 @@
 # Car Service Management System
 
-A Spring Boot 4 application for managing car repair orders with PostgreSQL, Spring Data JPA, and Flyway. Domain entities are anemic; validations and order workflows are handled by `CarService`.
+A Spring Boot 4 application for managing car repair orders with PostgreSQL, Spring Data JPA, and Flyway. The rich domain model enforces entity invariants, maintains associations, and owns repair-order lifecycle transitions. `AutoRepairService` is the unified auto-repair service facade over `ClientService`, `CarService`, `MechanicService`, and `RepairOrderService`; `CarServiceDemo` is the CLI runner entry point.
 
 ## Requirements
 

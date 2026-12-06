@@ -1,31 +1,54 @@
 package org.example.domain;
 
 import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.List;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class MechanicTest {
     @Test
-    void settersAndGetters_StoreMechanicDetailsAndRelationships() {
-        // Given
-        Mechanic mechanic = new Mechanic();
-        RepairOrder order = new RepairOrder();
-        List<RepairOrder> orders = new ArrayList<>(List.of(order));
-
-        // When
-        mechanic.setId(5L);
-        mechanic.setName("Jordan");
-        mechanic.setSpecialization("Engine");
-        mechanic.setRepairOrders(orders);
+    void constructor_shouldStoreFields() {
+        // Given / When
+        Mechanic mechanic = new Mechanic("Jordan Lee", "Motor");
 
         // Then
-        assertEquals(5L, mechanic.getId());
-        assertEquals("Jordan", mechanic.getName());
-        assertEquals("Engine", mechanic.getSpecialization());
-        assertSame(orders, mechanic.getRepairOrders());
+        assertEquals("Jordan Lee", mechanic.getName());
+        assertEquals("Motor", mechanic.getSpecialization());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t"})
+    void constructor_shouldRejectInvalidName(String name) {
+        // Given / When
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> new Mechanic(name, "Motor"));
+
+        // Then
+        assertEquals("Mechanic's name cannot be blank.", exception.getMessage());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t"})
+    void constructor_shouldRejectInvalidSpecialization(String specialization) {
+        // Given / When
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> new Mechanic("Jordan Lee", specialization));
+
+        // Then
+        assertEquals("Mechanic's specialization cannot be blank.", exception.getMessage());
+    }
+
+    @Test
+    void getRepairOrders_shouldReturnUnmodifiableList() {
+        // Given
+        Mechanic mechanic = new Mechanic("Jordan Lee", "Motor");
+
+        // When / Then
+        assertThrows(UnsupportedOperationException.class, () -> mechanic.getRepairOrders().clear());
     }
 }

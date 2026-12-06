@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 public class StandardPricingCalculatorTest {
 
-    private final StandardPricingCalculator calculator = new StandardPricingCalculator();
+    private StandardPricingCalculator calculator = new StandardPricingCalculator();
 
     private static final BigDecimal PRICE_BELOW_MIN = new BigDecimal("300.00");
     private static final BigDecimal NORMAL_PRICE = new BigDecimal("5000.00");
@@ -22,8 +22,13 @@ public class StandardPricingCalculatorTest {
     @ParameterizedTest
     @MethodSource("providePrices")
     void calculateCommercialPrice_shouldApplyCorrectRules(BigDecimal basePrice, BigDecimal expectedPrice) {
+        // Given
+        calculator = new StandardPricingCalculator();
+
+        // When
         BigDecimal actualPrice = calculator.calculateCommercialPrice(basePrice);
 
+        // Then
         assertEquals(0, expectedPrice.compareTo(actualPrice));
     }
 
