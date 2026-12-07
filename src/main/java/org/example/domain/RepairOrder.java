@@ -70,6 +70,10 @@ public class RepairOrder {
         if (client == null) {
             throw new IllegalArgumentException("Client cannot be null.");
         }
+
+        if (!car.getOwner().equals(client)) {
+            throw new BusinessRuleViolationException("Car does not belong to the specified client.");
+        }
         this.car = car;
         this.client = client;
         this.status = StatusOrder.CREATED;

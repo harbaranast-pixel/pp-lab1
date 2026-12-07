@@ -76,8 +76,7 @@ class ErrorHandlingE2ETest extends AbstractE2ETest {
     @Test
     void startingWithoutMechanic_shouldReturn409() {
         RepairOrderResponse order = api.approvedOrder();
-        api.post("/api/orders/" + order.id() + "/mechanic",
-                Map.of("mechanicId", null), RepairOrderResponse.class);
+        api.post("/api/orders/" + order.id() + "/mechanic", Map.of(), RepairOrderResponse.class);
         api.assertProblemDetail(api.exchangePost(
                 "/api/orders/" + order.id() + "/start", Map.of()), HttpStatus.CONFLICT);
     }
