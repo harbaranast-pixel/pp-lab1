@@ -8,6 +8,8 @@ import org.example.domain.StatusOrder;
 import org.example.domain.Task;
 import org.example.pricing.PriceCalculator;
 import org.example.repository.RepairOrderRepository;
+import org.example.exception.BusinessRuleViolationException;
+import org.example.exception.ResourceNotFoundException;
 import org.example.testutil.EntityTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -130,7 +132,7 @@ class RepairOrderServiceTest {
         when(carService.findByVin("VIN-UNKNOWN")).thenReturn(Optional.empty());
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> repairOrderService.createOrder("VIN-UNKNOWN", 1L));
 
         // Then
@@ -147,7 +149,7 @@ class RepairOrderServiceTest {
         when(clientService.findById(1L)).thenReturn(Optional.empty());
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> repairOrderService.createOrder("VIN123", 1L));
 
         // Then
@@ -189,7 +191,7 @@ class RepairOrderServiceTest {
         when(orderRepository.findById("order-1")).thenReturn(Optional.empty());
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> repairOrderService.getOrder("order-1"));
 
         // Then
@@ -246,7 +248,7 @@ class RepairOrderServiceTest {
         stubOrder(order);
 
         // When / Then
-        assertThrows(IllegalStateException.class, () -> repairOrderService.diagnoseOrder("order-1"));
+        assertThrows(BusinessRuleViolationException.class, () -> repairOrderService.diagnoseOrder("order-1"));
         verify(orderRepository, never()).save(any(RepairOrder.class));
     }
 
@@ -272,7 +274,7 @@ class RepairOrderServiceTest {
         stubOrder(order);
 
         // When / Then
-        assertThrows(IllegalStateException.class, () -> repairOrderService.approveOrder("order-1"));
+        assertThrows(BusinessRuleViolationException.class, () -> repairOrderService.approveOrder("order-1"));
         verify(orderRepository, never()).save(any(RepairOrder.class));
     }
 
@@ -297,7 +299,7 @@ class RepairOrderServiceTest {
         stubOrder(order);
 
         // When / Then
-        assertThrows(IllegalStateException.class, () -> repairOrderService.cancelOrder("order-1"));
+        assertThrows(BusinessRuleViolationException.class, () -> repairOrderService.cancelOrder("order-1"));
         verify(orderRepository, never()).save(any(RepairOrder.class));
     }
 
@@ -351,7 +353,7 @@ class RepairOrderServiceTest {
         stubOrder(order);
 
         // When / Then
-        assertThrows(IllegalStateException.class,
+        assertThrows(BusinessRuleViolationException.class,
                 () -> repairOrderService.completeTask("order-1", 12L));
         verify(orderRepository, never()).save(any(RepairOrder.class));
     }
@@ -389,7 +391,7 @@ class RepairOrderServiceTest {
                 .thenReturn(true);
 
         // When
-        IllegalStateException exception = assertThrows(IllegalStateException.class,
+        BusinessRuleViolationException exception = assertThrows(BusinessRuleViolationException.class,
                 () -> repairOrderService.assignMechanic("order-1", 7L));
 
         // Then
@@ -429,7 +431,7 @@ class RepairOrderServiceTest {
                 .thenReturn(true);
 
         // When
-        IllegalStateException exception = assertThrows(IllegalStateException.class,
+        BusinessRuleViolationException exception = assertThrows(BusinessRuleViolationException.class,
                 () -> repairOrderService.startOrder("order-1"));
 
         // Then
@@ -524,6 +526,7 @@ class RepairOrderServiceTest {
         assertTransactional(RepairOrderService.class, "completeTask", false, String.class, Long.class);
         assertTransactional(RepairOrderService.class, "cancelOrder", false, String.class);
         assertTransactional(RepairOrderService.class, "completeOrder", false, String.class);
+        assertTransactional(RepairOrderService.class, "getOrders", true, StatusOrder.class);
     }
 
     @Test

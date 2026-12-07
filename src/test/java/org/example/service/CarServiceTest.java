@@ -3,6 +3,8 @@ package org.example.service;
 import org.example.domain.Car;
 import org.example.domain.Client;
 import org.example.repository.CarRepository;
+import org.example.exception.DuplicateResourceException;
+import org.example.exception.ResourceNotFoundException;
 import org.example.testutil.EntityTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,7 +57,7 @@ class CarServiceTest {
         when(carRepository.existsById("VIN123")).thenReturn(true);
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        DuplicateResourceException exception = assertThrows(DuplicateResourceException.class,
                 () -> carService.registerCar(car));
 
         // Then
@@ -87,7 +89,7 @@ class CarServiceTest {
         when(clientService.findById(1L)).thenReturn(Optional.empty());
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> carService.registerCar(car));
 
         // Then
@@ -113,7 +115,7 @@ class CarServiceTest {
         when(carRepository.findById("VIN999")).thenReturn(Optional.empty());
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> carService.getByVin("VIN999"));
 
         // Then

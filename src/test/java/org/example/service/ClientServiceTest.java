@@ -2,6 +2,8 @@ package org.example.service;
 
 import org.example.domain.Client;
 import org.example.repository.ClientRepository;
+import org.example.exception.DuplicateResourceException;
+import org.example.exception.ResourceNotFoundException;
 import org.example.testutil.EntityTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,7 +50,7 @@ class ClientServiceTest {
         when(clientRepository.findByPhone("555-0100")).thenReturn(Optional.of(client));
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        DuplicateResourceException exception = assertThrows(DuplicateResourceException.class,
                 () -> clientService.registerClient(client));
 
         // Then
@@ -76,7 +78,7 @@ class ClientServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.empty());
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> clientService.getById(1L));
 
         // Then

@@ -1,0 +1,210 @@
+@host = http://localhost:8080
+
+### ===== 1. Registration =====
+POST {{host}}/api/clients
+Content-Type: application/json
+
+{ "name": "Alex Morgan", "phone": "+380-{{$random.integer(100000, 999999)}}" }
+
+> {% client.global.set("clientId", response.body.id); %}
+
+###
+POST {{host}}/api/mechanics
+Content-Type: application/json
+
+{ "name": "Jordan Lee", "specialization": "Motor" }
+
+> {% client.global.set("mechId", response.body.id); %}
+
+###
+POST {{host}}/api/cars
+Content-Type: application/json
+
+{ "vinCode": "VIN-{{$uuid}}", "brand": "Toyota", "model": "Corolla", "year": 2022, "ownerId": {{clientId}} }
+
+> {% client.global.set("vin", response.body.vinCode); %}
+
+### [NEGATIVE] Duplicate VIN -> 409
+POST {{host}}/api/cars
+Content-Type: application/json
+
+{ "vinCode": "{{vin}}", "brand": "Toyota", "model": "Corolla", "year": 2022, "ownerId": {{clientId}} }
+
+### [NEGATIVE] Validation -> 400 with field errors
+POST {{host}}/api/clients
+Content-Type: application/json
+
+{ "name": "", "phone": "" }
+
+### [NEGATIVE] Non-existent client -> 404
+GET {{host}}/api/clients/999999999
+
+### ===== 2. Full lifecycle (Order A) =====
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "carVin": "{{vin}}", "clientId": {{clientId}} }
+
+> {% client.global.set("orderA", response.body.id); %}
+
+### Batch add tasks -> 201
+POST {{host}}/api/orders/{{orderA}}/tasks/batch
+Content-Type: application/json
+
+{ "tasks": [
+  { "description": "Oil change", "detailPrice": 35.50, "workPrice": 10.00, "time": 30 },
+  { "description": "Brake service", "detailPrice": 120.00, "workPrice": 45.75, "time": 90 }
+] }
+
+> {% client.global.set("taskA1", response.body.tasks[0].id);
+    client.global.set("taskA2", response.body.tasks[1].id); %}
+
+### Single task -> 201
+POST {{host}}/api/orders/{{orderA}}/tasks
+Content-Type: application/json
+
+{ "description": "Wheel alignment", "detailPrice": 0.00, "workPrice": 20.00, "time": 45 }
+
+> {% client.global.set("taskA3", response.body.tasks[2].id); %}
+
+###
+POST {{host}}/api/orders/{{orderA}}/diagnose
+
+###
+POST {{host}}/api/orders/{{orderA}}/mechanic
+Content-Type: application/json
+
+{ "mechanicId": {{mechId}} }
+
+###
+POST {{host}}/api/orders/{{orderA}}/approve
+
+###
+POST {{host}}/api/orders/{{orderA}}/start
+
+###
+POST {{host}}/api/orders/{{orderA}}/tasks/{{taskA1}}/complete
+
+###
+POST {{host}}/api/orders/{{orderA}}/tasks/{{taskA2}}/complete
+
+###
+POST {{host}}/api/orders/{{orderA}}/tasks/{{taskA3}}/complete
+
+### Complete order (MIN_COST 500.00 applies to small amount)
+POST {{host}}/api/orders/{{orderA}}/complete
+
+###
+GET {{host}}/api/orders/{{orderA}}/commercial-cost
+
+### Filter by status
+GET {{host}}/api/orders?status=COMPLETED
+
+### [NEGATIVE] Invalid status -> 400
+GET {{host}}/api/orders?status=ABC
+
+### [NEGATIVE] Modify completed order -> 409
+POST {{host}}/api/orders/{{orderA}}/tasks
+Content-Type: application/json
+
+{ "description": "Late task", "detailPrice": 1.00, "workPrice": 1.00, "time": 1 }
+
+### [NEGATIVE] Forbidden transition: cancel completed order -> 409
+POST {{host}}/api/orders/{{orderA}}/cancel
+
+### [NEGATIVE] Generic status update forbidden -> 405
+PUT {{host}}/api/orders/{{orderA}}/status
+Content-Type: application/json
+
+{ "status": "CREATED" }
+
+### ===== 3. Approve empty order (B) =====
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "carVin": "{{vin}}", "clientId": {{clientId}} }
+
+> {% client.global.set("orderB", response.body.id); %}
+
+###
+POST {{host}}/api/orders/{{orderB}}/diagnose
+
+### [NEGATIVE] Approve without tasks -> 409
+POST {{host}}/api/orders/{{orderB}}/approve
+
+### [NEGATIVE] Forbidden transition: complete unstarted order -> 409
+POST {{host}}/api/orders/{{orderB}}/complete
+
+### ===== 4. Start without mechanic (C) =====
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "carVin": "{{vin}}", "clientId": {{clientId}} }
+
+> {% client.global.set("orderC", response.body.id); %}
+
+###
+POST {{host}}/api/orders/{{orderC}}/tasks
+Content-Type: application/json
+
+{ "description": "Diagnostics", "detailPrice": 0.00, "workPrice": 30.00, "time": 20 }
+
+###
+POST {{host}}/api/orders/{{orderC}}/diagnose
+
+###
+POST {{host}}/api/orders/{{orderC}}/approve
+
+### [NEGATIVE] Start without mechanic -> 409
+POST {{host}}/api/orders/{{orderC}}/start
+
+### ===== 5. Busy mechanic (E started, F gets the same mechanic) =====
+POST {{host}}/api/mechanics
+Content-Type: application/json
+
+{ "name": "Taylor Brooks", "specialization": "Diagnostics" }
+
+> {% client.global.set("mech2", response.body.id); %}
+
+###
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "carVin": "{{vin}}", "clientId": {{clientId}} }
+
+> {% client.global.set("orderE", response.body.id); %}
+
+###
+POST {{host}}/api/orders/{{orderE}}/tasks
+Content-Type: application/json
+
+{ "description": "Engine diagnostics", "detailPrice": 0.00, "workPrice": 30.00, "time": 20 }
+
+###
+POST {{host}}/api/orders/{{orderE}}/mechanic
+Content-Type: application/json
+
+{ "mechanicId": {{mech2}} }
+
+###
+POST {{host}}/api/orders/{{orderE}}/diagnose
+
+###
+POST {{host}}/api/orders/{{orderE}}/approve
+
+###
+POST {{host}}/api/orders/{{orderE}}/start
+
+###
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "carVin": "{{vin}}", "clientId": {{clientId}} }
+
+> {% client.global.set("orderF", response.body.id); %}
+
+### [NEGATIVE] Assign busy mechanic -> 409
+POST {{host}}/api/orders/{{orderF}}/mechanic
+Content-Type: application/json
+
+{ "mechanicId": {{mech2}} }

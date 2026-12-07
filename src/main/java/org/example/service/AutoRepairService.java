@@ -1,10 +1,6 @@
 package org.example.service;
 
-import org.example.domain.Car;
-import org.example.domain.Client;
-import org.example.domain.Mechanic;
-import org.example.domain.RepairOrder;
-import org.example.domain.Task;
+import org.example.domain.*;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -124,5 +120,13 @@ public class AutoRepairService {
 
     public RepairOrder completeOrder(String orderId) {
         return repairOrderService.completeOrder(orderId);
+    }
+
+    public Car registerCar(String vinCode, String brand, String model, int year, Long ownerId) {
+        return carService.registerCar(vinCode, brand, model, year, ownerId);
+    }
+
+    public List<RepairOrder> getOrders(StatusOrder status) {
+        return repairOrderService.getOrders(status);
     }
 }

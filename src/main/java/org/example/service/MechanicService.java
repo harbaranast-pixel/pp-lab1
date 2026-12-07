@@ -1,5 +1,6 @@
 package org.example.service;
 
+import org.example.exception.ResourceNotFoundException;
 import org.example.domain.Mechanic;
 import org.example.repository.MechanicRepository;
 import org.springframework.stereotype.Service;
@@ -28,7 +29,7 @@ public class MechanicService {
     @Transactional(readOnly = true)
     public Mechanic getById(Long id) {
         return findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Mechanic is not registered in this service."));
+                .orElseThrow(() -> new ResourceNotFoundException("Mechanic is not registered in this service."));
     }
 
     @Transactional(readOnly = true)

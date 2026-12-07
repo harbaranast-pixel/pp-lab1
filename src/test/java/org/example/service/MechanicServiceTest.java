@@ -2,6 +2,7 @@ package org.example.service;
 
 import org.example.domain.Mechanic;
 import org.example.repository.MechanicRepository;
+import org.example.exception.ResourceNotFoundException;
 import org.example.testutil.EntityTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,7 @@ class MechanicServiceTest {
         when(mechanicRepository.findById(7L)).thenReturn(Optional.empty());
 
         // When
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> mechanicService.getById(7L));
 
         // Then

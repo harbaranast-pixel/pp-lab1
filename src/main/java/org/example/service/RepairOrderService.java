@@ -1,10 +1,12 @@
 package org.example.service;
 
+import org.example.domain.StatusOrder;
+import org.example.exception.BusinessRuleViolationException;
+import org.example.exception.ResourceNotFoundException;
 import org.example.domain.Car;
 import org.example.domain.Client;
 import org.example.domain.Mechanic;
 import org.example.domain.RepairOrder;
-import org.example.domain.StatusOrder;
 import org.example.domain.Task;
 import org.example.pricing.PriceCalculator;
 import org.example.repository.RepairOrderRepository;
@@ -42,13 +44,13 @@ public class RepairOrderService {
             throw new IllegalArgumentException("Cannot create order: Car is not registered in this service.");
         }
         Car car = carService.findByVin(carVin)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Cannot create order: Car is not registered in this service."));
         if (clientId == null) {
             throw new IllegalArgumentException("Cannot create order: Client is not registered in this service.");
         }
         Client client = clientService.findById(clientId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Cannot create order: Client is not registered in this service."));
 
         return orderRepository.save(new RepairOrder(car, client));
@@ -57,7 +59,7 @@ public class RepairOrderService {
     @Transactional(readOnly = true)
     public RepairOrder getOrder(String id) {
         return orderRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Order is not found:" + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Order is not found:" + id));
     }
 
     @Transactional(readOnly = true)
@@ -103,7 +105,7 @@ public class RepairOrderService {
         order.assignMechanic(mechanic);
         if (mechanic != null && orderRepository.existsByMechanic_IdAndStatusAndIdNot(
                 mechanicId, StatusOrder.IN_PROGRESS, orderId)) {
-            throw new IllegalStateException("A mechanic cannot work on two active orders at the same time.");
+            throw new BusinessRuleViolationException("A mechanic cannot work on two active orders at the same time.");
         }
         return orderRepository.save(order);
     }
@@ -111,11 +113,13 @@ public class RepairOrderService {
     @Transactional
     public RepairOrder startOrder(String orderId) {
         RepairOrder order = getOrder(orderId);
-        order.start();
-        if (orderRepository.existsByMechanic_IdAndStatusAndIdNot(
+        if (order.getStatus() == StatusOrder.APPROVED
+                && order.getMechanic() != null
+                && orderRepository.existsByMechanic_IdAndStatusAndIdNot(
                 order.getMechanic().getId(), StatusOrder.IN_PROGRESS, orderId)) {
-            throw new IllegalStateException("A mechanic cannot work on two active orders at the same time.");
+            throw new BusinessRuleViolationException("A mechanic cannot work on two active orders at the same time.");
         }
+        order.start();
         return orderRepository.save(order);
     }
 
@@ -140,5 +144,10 @@ public class RepairOrderService {
         BigDecimal commercialPrice = priceCalculator.calculateCommercialPrice(order.calculateBaseCost());
         order.complete(commercialPrice);
         return orderRepository.save(order);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RepairOrder> getOrders(StatusOrder status) {
+        return status == null ? orderRepository.findAll() : orderRepository.findByStatus(status);
     }
 }

@@ -24,6 +24,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import org.example.exception.BusinessRuleViolationException;
+import org.example.exception.ResourceNotFoundException;
+
 @Entity
 @Table(name = "repair_orders")
 @Getter
@@ -107,7 +110,7 @@ public class RepairOrder {
         requireStatus(StatusOrder.DIAGNOSED,
                 "Invalid transition: Only diagnosed orders can be approved.");
         if (tasks.isEmpty()) {
-            throw new IllegalStateException("An order must have at least one task before it can be approved");
+            throw new  BusinessRuleViolationException("An order must have at least one task before it can be approved");
         }
         this.status = StatusOrder.APPROVED;
     }
@@ -116,7 +119,7 @@ public class RepairOrder {
         requireModifiable();
         if (mechanic == null) {
             if (status == StatusOrder.IN_PROGRESS) {
-                throw new IllegalStateException("An active order must have an appointed mechanic");
+                throw new BusinessRuleViolationException("An active order must have an appointed mechanic");
             }
             if (this.mechanic != null) {
                 this.mechanic.removeRepairOrder(this);
@@ -134,10 +137,10 @@ public class RepairOrder {
 
     public void start() {
         if (status != StatusOrder.APPROVED) {
-            throw new IllegalStateException("An order must be approved before it can start");
+            throw new BusinessRuleViolationException("An order must be approved before it can start");
         }
         if (mechanic == null) {
-            throw new IllegalStateException("A mechanic must be appointed before an order can start");
+            throw new BusinessRuleViolationException("A mechanic must be appointed before an order can start");
         }
         this.status = StatusOrder.IN_PROGRESS;
     }
@@ -148,7 +151,7 @@ public class RepairOrder {
         Task task = tasks.stream()
                 .filter(candidate -> candidate.getId() != null && candidate.getId().equals(taskId))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Task is not found in order: " + taskId));
+                .orElseThrow(() -> new ResourceNotFoundException("Task is not found in order: " + taskId));
         task.markCompleted();
         return task;
     }
@@ -163,7 +166,7 @@ public class RepairOrder {
         requireStatus(StatusOrder.IN_PROGRESS,
                 "Only in-progress orders can be completed.");
         if (tasks.isEmpty() || tasks.stream().anyMatch(task -> !task.isCompleted())) {
-            throw new IllegalStateException("All tasks must be completed before the order can be completed");
+            throw new BusinessRuleViolationException("All tasks must be completed before the order can be completed");
         }
         if (commercialPrice == null || commercialPrice.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Commercial price cannot be null or negative.");
@@ -175,23 +178,23 @@ public class RepairOrder {
 
     public void cancel() {
         if (status == StatusOrder.COMPLETED || status == StatusOrder.CANCELLED) {
-            throw new IllegalStateException("Cannot cancel an already completed or cancelled order.");
+            throw new BusinessRuleViolationException("Cannot cancel an already completed or cancelled order.");
         }
         if (status == StatusOrder.IN_PROGRESS) {
-            throw new IllegalStateException("Cannot cancel an order that is already in progress.");
+            throw new BusinessRuleViolationException("Cannot cancel an order that is already in progress.");
         }
         this.status = StatusOrder.CANCELLED;
     }
 
     private void requireModifiable() {
         if (status == StatusOrder.COMPLETED || status == StatusOrder.CANCELLED) {
-            throw new IllegalStateException("Cannot modify a completed or cancelled order.");
+            throw new BusinessRuleViolationException("Cannot modify a completed or cancelled order.");
         }
     }
 
     private void requireStatus(StatusOrder expected, String message) {
         if (status != expected) {
-            throw new IllegalStateException(message);
+            throw new BusinessRuleViolationException(message);
         }
     }
 }

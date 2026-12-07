@@ -1,5 +1,7 @@
 package org.example.service;
 
+import org.example.exception.DuplicateResourceException;
+import org.example.exception.ResourceNotFoundException;
 import org.example.domain.Client;
 import org.example.repository.ClientRepository;
 import org.springframework.stereotype.Service;
@@ -18,7 +20,7 @@ public class ClientService {
     @Transactional
     public Client registerClient(Client client) {
         if (clientRepository.findByPhone(client.getPhone()).isPresent()) {
-            throw new IllegalArgumentException("Client with this phone is already registered in the service.");
+            throw new DuplicateResourceException("Client with this phone is already registered in the service.");
         }
         return clientRepository.save(client);
     }
@@ -31,7 +33,7 @@ public class ClientService {
     @Transactional(readOnly = true)
     public Client getById(Long id) {
         return findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Client is not registered in this service."));
+                .orElseThrow(() -> new ResourceNotFoundException("Client is not registered in this service."));
     }
 
     @Transactional(readOnly = true)
