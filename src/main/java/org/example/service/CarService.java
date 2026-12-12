@@ -1,5 +1,6 @@
 package org.example.service;
 
+import lombok.RequiredArgsConstructor;
 import org.example.exception.DuplicateResourceException;
 import org.example.exception.ResourceNotFoundException;
 import org.example.domain.Car;
@@ -10,15 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+@RequiredArgsConstructor
 @Service
 public class CarService {
-    private CarRepository carRepository;
-    private ClientService clientService;
-
-    public CarService(CarRepository carRepository, ClientService clientService) {
-        this.carRepository = carRepository;
-        this.clientService = clientService;
-    }
+    private final CarRepository carRepository;
+    private final ClientService clientService;
 
     @Transactional
     public Car registerCar(Car car) {
@@ -47,9 +44,6 @@ public class CarService {
 
     @Transactional
     public Car registerCar(String vinCode, String brand, String model, int year, Long ownerId) {
-        if (ownerId == null) {
-            throw new IllegalArgumentException("Car owner is not registered in this service.");
-        }
         Client owner = clientService.findById(ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Car owner is not registered in this service."));
         Car car = new Car(vinCode, brand, model, year, owner);

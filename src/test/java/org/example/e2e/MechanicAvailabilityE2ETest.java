@@ -16,8 +16,6 @@ class MechanicAvailabilityE2ETest extends AbstractE2ETest {
         MechanicResponse mechanic = api.registerMechanic();
 
         RepairOrderResponse first = approvedOrderWithMechanic(mechanic);
-        RepairOrderResponse firstStarted = api.post(
-                "/api/orders/" + first.id() + "/start", Map.of(), RepairOrderResponse.class);
 
         var client = api.registerClient();
         var car = api.registerCar(client, "VIN-BUSY");

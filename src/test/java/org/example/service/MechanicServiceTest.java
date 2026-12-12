@@ -6,6 +6,7 @@ import org.example.exception.ResourceNotFoundException;
 import org.example.testutil.EntityTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 
@@ -44,7 +45,7 @@ class MechanicServiceTest {
     void getById_shouldReturnFoundMechanic() {
         // Given
         Mechanic mechanic = new Mechanic("Jordan Lee", "Motor");
-        EntityTestUtils.setField(mechanic, "id", 7L);
+        ReflectionTestUtils.setField(mechanic, "id", 7L);
         when(mechanicRepository.findById(7L)).thenReturn(Optional.of(mechanic));
 
         // When
